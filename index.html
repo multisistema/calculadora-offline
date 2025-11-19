@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Calculadora Offline (PWA)</title>
+  <meta name="description" content="Calculadora simples offline — salve como PWA e instale como app nativo" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23356'/%3E%3Ctext x='50' y='58' font-size='48' text-anchor='middle' fill='white' font-family='Arial'/%3E%3C/svg%3E">
+  <style>
+    :root{--bg:#0f1724;--panel:#0b1220;--accent:#06b6d4;--btn:#111827;--text:#e6eef7}
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,Segoe UI,Arial;background:linear-gradient(180deg,#071226 0%,#07182a 100%);color:var(--text);display:flex;align-items:center;justify-content:center}
+    .app{width:360px;max-width:95%;background:linear-gradient(180deg,var(--panel),#071126);border-radius:18px;padding:18px;box-shadow:0 10px 30px rgba(2,6,23,0.7)}
+    .screen{background:rgba(255,255,255,0.03);padding:18px;border-radius:12px;min-height:82px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end}
+    .history{font-size:12px;opacity:.55;color:rgba(230,238,247,.75)}
+    .value{font-size:32px;line-height:1;margin-top:6px;word-break:break-all}
+    .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+    button{border:0;padding:18px;border-radius:10px;font-size:18px;background:var(--btn);color:var(--text);cursor:pointer;box-shadow:inset 0 -4px 0 rgba(0,0,0,0.15)}
+    button.operator{background:rgba(6,182,212,0.12);color:var(--accent)}
+    button.wide{grid-column:span 2}
+    .meta{display:flex;justify-content:space-between;margin-bottom:10px;gap:10px}
+    .tiny{font-size:13px;opacity:.85}
+    .install-btn{background:linear-gradient(90deg,var(--accent),#7c3aed);border-radius:8px;padding:8px 12px;color:#04111a}
+    .footer{margin-top:12px;font-size:12px;opacity:.7}
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Calculadora offline PWA">
+    <div class="meta">
+      <div class="tiny">Calculadora Offline</div>
+      <div>
+        <button id="installBtn" class="install-btn" style="display:none">Instalar</button>
+      </div>
+    </div>
+
+    <div class="screen" id="screen">
+      <div class="history" id="history">&nbsp;</div>
+      <div class="value" id="display">0</div>
+    </div>
+
+    <div class="keys" id="keys">
+      <button data-action="clear">C</button>
+      <button data-action="toggle-sign">±</button>
+      <button data-action="percent">%</button>
+      <button class="operator" data-action="/">÷</button>
+
+      <button data-digit="7">7</button>
+      <button data-digit="8">8</button>
+      <button data-digit="9">9</button>
+      <button class="operator" data-action="*">×</button>
+
+      <button data-digit="4">4</button>
+      <button data-digit="5">5</button>
+      <button data-digit="6">6</button>
+      <button class="operator" data-action="-">−</button>
+
+      <button data-digit="1">1</button>
+      <button data-digit="2">2</button>
+      <button data-digit="3">3</button>
+      <button class="operator" data-action="+">+</button>
+
+      <button data-digit="0" class="wide">0</button>
+      <button data-digit=".">.</button>
+      <button class="operator" data-action="=">=</button>
+    </div>
+
+    <div class="footer">Funciona offline — salve/instale como app (PWA).</div>
+  </div>
+
+  <script>
+  // --- Calculadora básica ---
+  (function(){
+    const display = document.getElementById('display');
+    const historyEl = document.getElementById('history');
+    const keys = document.getElementById('keys');
+
+    let current = '0';
+    let prev = null;
+    let op = null;
+    let resetNext = false;
+
+    function update(){
+      display.textContent = current;
+      historyEl.textContent = prev !== null ? (prev + (op||'')) : '';
+    }
+
+    function inputDigit(d){
+      if(resetNext){ current = '0'; resetNext = false; }
+      if(d === '.' && current.includes('.')) return;
+      if(current === '0' && d !== '.') current = d; else current += d;
+      update();
+    }
+
+    function clearAll(){ current = '0'; prev = null; op = null; resetNext = false; update(); }
+
+    function applyPercent(){
+      current = String((parseFloat(current) || 0) / 100);
+      update();
+    }
+
+    function toggleSign(){ current = String((parseFloat(current)||0) * -1); update(); }
+
+    function doOperator(nextOp){
+      const value = parseFloat(current);
+      if(prev === null){ prev = value; }
+      else if(op){
+        prev = compute(prev, value, op);
+      }
+      op = nextOp === '=' ? null : nextOp;
+      current = String(op ? prev : (prev === null ? value : prev));
+      resetNext = true;
+      update();
+    }
+
+    function compute(a,b,operator){
+      switch(operator){
+        case '+': return a + b;
+        case '-': return a - b;
+        case '*': return a * b;
+        case '/': return b === 0 ? NaN : a / b;
+      }
+      return b;
+    }
+
+    keys.addEventListener('click', e=>{
+      const t = e.target;
+      if(t.matches('button')){
+        if(t.dataset.digit) inputDigit(t.dataset.digit);
+        else if(t.dataset.action){
+          const act = t.dataset.action;
+          if(act === 'clear') clearAll();
+          else if(act === 'percent') applyPercent();
+          else if(act === 'toggle-sign') toggleSign();
+          else doOperator(act);
+        }
+      }
+    });
+
+    // keyboard support
+    window.addEventListener('keydown', e=>{
+      if(e.key >= '0' && e.key <= '9') inputDigit(e.key);
+      else if(e.key === '.') inputDigit('.');
+      else if(e.key === 'Enter' || e.key === '=') doOperator('=');
+      else if(e.key === 'Backspace') current = current.slice(0,-1) || '0', update();
+      else if(e.key === '+') doOperator('+');
+      else if(e.key === '-') doOperator('-');
+      else if(e.key === '*') doOperator('*');
+      else if(e.key === '/') doOperator('/');
+      else if(e.key.toLowerCase() === 'c') clearAll();
+    });
+
+    update();
+    // try to persist last value
+    window.addEventListener('beforeunload', ()=> localStorage.setItem('calc_last', current));
+    const saved = localStorage.getItem('calc_last'); if(saved) current = saved; update();
+  })();
+
+  // --- PWA: manifest + service worker via blobs (tudo em um arquivo) ---
+  (function(){
+    const installBtn = document.getElementById('installBtn');
+    let deferredPrompt = null;
+
+    // create a small manifest and register via blob URL
+    const manifestObj = {
+      name: "Calculadora Offline",
+      short_name: "Calculadora",
+      description: "Calculadora simples que funciona offline — instale como app.",
+      start_url: ".",
+      display: "standalone",
+      background_color: "#
