@@ -1,0 +1,15 @@
+{
+"name": "Calculadora Offline",
+"short_name": "Calc",
+"start_url": "./",
+"display": "standalone",
+"background_color": "#0f1724",
+"theme_color": "#06b6d4",
+"icons": [
+{
+"src": "icon.png",
+"sizes": "512x512",
+"type": "image/png"
+}
+]
+}
