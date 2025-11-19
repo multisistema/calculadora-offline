@@ -1,4 +1,7 @@
 <!doctype html>
+<link rel="manifest" href="manifest.json">
+<script src="service-worker.js"></script>
+
 <button onclick="percent()">%</button>
 <button class="op" onclick="operator('/')">÷</button>
 
@@ -69,3 +72,4 @@ if('serviceWorker' in navigator){ navigator.serviceWorker.register('service-work
 </script>
 </body>
 </html>
+
